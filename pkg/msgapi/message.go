@@ -129,9 +129,13 @@ func (m *Message) Encode() {
 	m.Subject = utils.EncodeCharmap(m.Subject, enc)
 }
 
-// Decode charset
+// Decode charset: the message's CHRS kludge, else the area's charset,
+// else the configured default.
 func (m *Message) Decode() {
 	enc := strings.Split(config.Config.Chrs.Default, " ")[0]
+	if m.AreaObject != nil && *m.AreaObject != nil && (*m.AreaObject).GetChrs() != "" {
+		enc = strings.Split((*m.AreaObject).GetChrs(), " ")[0]
+	}
 	if _, ok := m.Kludges["CHRS"]; ok {
 		enc = m.Kludges["CHRS"]
 		if enc == "IBMPC" {
@@ -417,10 +421,12 @@ func (m *Message) ToEditForwardView(om *Message) string {
 // MakeBody make body
 func (m *Message) MakeBody() *Message {
 	if (*m.AreaObject).GetType() == EchoAreaTypeNetmail {
-		to := m.ToAddr
+		// INTL carries the addresses without points: use copies, so that
+		// the message's own addresses keep their points.
+		toCopy, fromCopy := *m.ToAddr, *m.FromAddr
+		to, from := &toCopy, &fromCopy
 		top := to.GetPoint()
 		to.SetPoint(0)
-		from := m.FromAddr
 		fromp := from.GetPoint()
 		from.SetPoint(0)
 		m.Kludges["INTL"] = to.String() + " " + from.String()

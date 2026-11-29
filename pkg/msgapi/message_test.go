@@ -3,6 +3,8 @@ package msgapi
 import (
 	"testing"
 
+	"github.com/askovpen/gossiped/pkg/types"
+
 	. "github.com/franela/goblin"
 )
 
@@ -107,4 +109,19 @@ func TestWrapQuoteLine(t *testing.T) {
 			})
 		})
 	})
+}
+
+// MakeBody writes INTL without points but must leave the message's own
+// addresses as they were (it used to zero their points).
+func TestMakeBodyKeepsPoints(t *testing.T) {
+	var ap AreaPrimitive = &SQLite{AreaName: "NETMAIL", AreaType: EchoAreaTypeNetmail}
+	m := &Message{AreaObject: &ap, Kludges: map[string]string{},
+		FromAddr: types.AddrFromString("2:5083/85.2"), ToAddr: types.AddrFromString("2:5020/1042.7")}
+	m.MakeBody()
+	if m.Kludges["INTL"] != "2:5020/1042 2:5083/85" || m.Kludges["TOPT"] != "7" || m.Kludges["FMPT"] != "2" {
+		t.Errorf("kludges %v", m.Kludges)
+	}
+	if m.ToAddr.String() != "2:5020/1042.7" || m.FromAddr.String() != "2:5083/85.2" {
+		t.Errorf("addresses changed: %s -> %s", m.FromAddr, m.ToAddr)
+	}
 }

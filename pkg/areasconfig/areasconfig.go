@@ -21,6 +21,8 @@ func Read() error {
 		err = squishConfigRead(config.Config.AreaFile.Path)
 	case "crashmail":
 		err = crashmailConfigRead(config.Config.AreaFile.Path)
+	case "sqlite":
+		err = sqliteConfigRead(config.Config.AreaFile.Path)
 	default:
 		return errors.New("unknown AreasConfig.Type '" + config.Config.AreaFile.Type + "'")
 	}

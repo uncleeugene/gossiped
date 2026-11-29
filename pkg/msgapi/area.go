@@ -34,6 +34,7 @@ const (
 	EchoAreaMsgTypeMSG        EchoAreaMsgType = "MSG"
 	EchoAreaMsgTypeSquish     EchoAreaMsgType = "Squish"
 	EchoAreaMsgTypePasstrough EchoAreaMsgType = "Passtrough"
+	EchoAreaMsgTypeSQLite     EchoAreaMsgType = "SQLite"
 	EchoAreaTypeNetmail       EchoAreaType    = 0
 	EchoAreaTypeEcho          EchoAreaType    = 3
 	EchoAreaTypeLocal         EchoAreaType    = 4
