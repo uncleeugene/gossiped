@@ -113,6 +113,11 @@ func (a *App) InsertMsg(area *msgapi.AreaPrimitive, msgType int) (string, tview.
 		a.im.newMsg.To = string(r[2])
 		a.im.newMsg.ToAddr = types.AddrFromString(string(r[3]))
 		a.im.newMsg.Subject = string(r[4])
+		if a.im.bodyEdited {
+			// Back from "Edit Header": keep the text written so far.
+			a.App.SetFocus(a.im.eb)
+			return
+		}
 		/*
 			if len(a.im.eb.GetText(false)) == 0 {
 		*/
@@ -136,6 +141,10 @@ func (a *App) InsertMsg(area *msgapi.AreaPrimitive, msgType int) (string, tview.
 	})
 	a.im.eh.SetCancelFunc(func() {
 		if a.im.bodyEdited {
+			// Back from "Edit Header": drop the header changes and return
+			// to the text.
+			a.im.eh.Reset()
+			a.App.SetFocus(a.im.eb)
 			return
 		}
 		a.Pages.SwitchToPage(fmt.Sprintf("ViewMsg-%s-%d", (*a.im.curArea).GetName(), (*a.im.curArea).GetLast()))

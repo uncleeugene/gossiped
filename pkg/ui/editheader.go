@@ -84,6 +84,49 @@ func (e *EditHeader) Draw(screen tcell.Screen) {
 	}
 }
 
+// skip reports whether field i is not used: the To address outside
+// netmail.
+func (e *EditHeader) skip(i int) bool {
+	return i == 3 && (*e.msg.AreaObject).GetType() != msgapi.EchoAreaTypeNetmail
+}
+
+// move goes to the next (d = 1) or previous (d = -1) field, wrapping
+// around and skipping fields that are not used.
+func (e *EditHeader) move(d int) {
+	i := e.sIndex
+	for {
+		i = (i + d + len(e.sInputs)) % len(e.sInputs)
+		if !e.skip(i) {
+			break
+		}
+	}
+	e.sIndex = i
+}
+
+// Reset puts the message's current header back into the fields,
+// dropping changes not confirmed with Enter.
+func (e *EditHeader) Reset() {
+	m := e.msg
+	values := [5]string{m.From, m.FromAddr.String(), m.To, m.ToAddr.String(), m.Subject}
+	for i, v := range values {
+		e.sInputs[i] = []rune(v)
+		e.sPosition[i] = len(e.sInputs[i])
+	}
+	e.sIndex = 0
+}
+
+// Focus shows the header's keys in the status bar.
+func (e *EditHeader) Focus(delegate func(p tview.Primitive)) {
+	e.app.sb.SetStatus("Tab/Shift-Tab: next/previous field, Ctrl-L: nodelist, Enter: done, Esc: cancel")
+	e.Box.Focus(delegate)
+}
+
+// Blur clears the header's keys from the status bar.
+func (e *EditHeader) Blur() {
+	e.app.sb.SetStatus("")
+	e.Box.Blur()
+}
+
 // wordRight moves the cursor one word to the right
 func (e *EditHeader) wordRight() {
 	idx := e.sIndex
@@ -126,17 +169,18 @@ func (e *EditHeader) InputHandler() func(event *tcell.EventKey, setFocus func(p 
 			if e.cancel != nil {
 				e.cancel()
 			}
-		case tcell.KeyTab:
-                        if (e.sIndex == 2 || e.sIndex == 3) {
-                                e.app.Pages.AddPage(e.showNodeList())
-                                e.app.Pages.ShowPage("NodeListModal")
-                        } else {
-			        e.sIndex++
-                        }
-			if e.sIndex == 5 {
-				e.sIndex = 0
-			} else if (*e.msg.AreaObject).GetType() != msgapi.EchoAreaTypeNetmail && e.sIndex == 3 {
-				e.sIndex = 4
+		case tcell.KeyTab, tcell.KeyDown:
+			e.move(1)
+		case tcell.KeyBacktab, tcell.KeyUp:
+			e.move(-1)
+		case tcell.KeyCtrlL:
+			if e.sIndex == 2 || e.sIndex == 3 {
+				if len(nodelist.Nodelist) == 0 {
+					e.app.sb.SetStatus("No nodelist loaded (set nodelistpath in the configuration)")
+				} else {
+					e.app.Pages.AddPage(e.showNodeList())
+					e.app.Pages.ShowPage("NodeListModal")
+				}
 			}
 		case tcell.KeyRight:
 			if event.Modifiers() == tcell.ModAlt {
@@ -150,18 +194,28 @@ func (e *EditHeader) InputHandler() func(event *tcell.EventKey, setFocus func(p 
 			} else if e.sPosition[e.sIndex] > 0 {
 				e.sPosition[e.sIndex]--
 			}
+		case tcell.KeyHome, tcell.KeyCtrlA:
+			e.sPosition[e.sIndex] = 0
+		case tcell.KeyEnd, tcell.KeyCtrlE:
+			e.sPosition[e.sIndex] = len(e.sInputs[e.sIndex])
+		case tcell.KeyDelete, tcell.KeyCtrlD:
+			if p := e.sPosition[e.sIndex]; p < len(e.sInputs[e.sIndex]) {
+				e.sInputs[e.sIndex] = append(e.sInputs[e.sIndex][:p], e.sInputs[e.sIndex][p+1:]...)
+			}
 		case tcell.KeyEnter:
-			if e.sIndex == 4 {
-				if e.done != nil {
-					if len(e.sInputs[0]) > 0 && len(e.sInputs[1]) > 0 && len(e.sInputs[2]) > 0 {
-						e.done(e.sInputs)
+			if e.sIndex != 4 {
+				e.move(1)
+			} else if e.done != nil {
+				// From name, From address and To name are required: go to
+				// the first one that is empty.
+				for i := 0; i < 3; i++ {
+					if len(e.sInputs[i]) == 0 {
+						e.sIndex = i
+						e.app.sb.SetStatus("This field is required")
+						return
 					}
 				}
-			} else {
-				e.sIndex++
-				if (*e.msg.AreaObject).GetType() != msgapi.EchoAreaTypeNetmail && e.sIndex == 3 {
-					e.sIndex = 4
-				}
+				e.done(e.sInputs)
 			}
 		case tcell.KeyBackspace, tcell.KeyBackspace2:
 			if e.sPosition[e.sIndex] > 0 {
