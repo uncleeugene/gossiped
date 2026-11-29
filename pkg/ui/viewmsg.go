@@ -131,7 +131,7 @@ func (a *App) ViewMsg(area *msgapi.AreaPrimitive, msgNum uint32) (string, tview.
 					})()
 				}
 			}
-		} else if event.Key() == tcell.KeyInsert || event.Key() == tcell.KeyCtrlI {
+		} else if isNewMsgKey(event) {
 			a.Pages.AddPage(a.InsertMsg(area, 0))
 			a.Pages.AddPage(a.InsertMsgMenu())
 			a.Pages.SwitchToPage(fmt.Sprintf("InsertMsg-%s", (*area).GetName()))
@@ -151,7 +151,7 @@ func (a *App) ViewMsg(area *msgapi.AreaPrimitive, msgNum uint32) (string, tview.
 		} else if event.Key() == tcell.KeyCtrlF || (event.Rune() == 'f' && event.Modifiers()&tcell.ModAlt > 0) {
 			a.Pages.AddPage(a.showAreaList(area, newMsgTypeForward))
 			a.Pages.ShowPage("AreaListModal")
-		} else if event.Key() == tcell.KeyDelete {
+		} else if event.Key() == tcell.KeyDelete || event.Key() == tcell.KeyCtrlD {
 			a.Pages.AddPage(a.showDelMsg(area, msgNum))
 			a.Pages.ShowPage("DelMsgModal")
 		} else if event.Key() == tcell.KeyCtrlL || event.Rune() == 'l' {
@@ -187,6 +187,18 @@ func (a *App) ViewMsg(area *msgapi.AreaPrimitive, msgNum uint32) (string, tview.
 		AddItem(header, 6, 1, false).
 		AddItem(body, 0, 1, true)
 	return fmt.Sprintf("ViewMsg-%s-%d", (*area).GetName(), msgNum), layout, true, true
+}
+
+// isNewMsgKey reports whether the key enters a new message: Ins, Ctrl-I or
+// Ctrl-E. Keyboards without Ins (laptops, Macs) have Ctrl-E. A terminal
+// sends Ctrl-I as a Tab, and tcell reports it as KeyTab; only terminals
+// with an extended keyboard protocol report KeyCtrlI.
+func isNewMsgKey(event *tcell.EventKey) bool {
+	switch event.Key() {
+	case tcell.KeyInsert, tcell.KeyTab, tcell.KeyCtrlI, tcell.KeyCtrlE:
+		return true
+	}
+	return false
 }
 
 func (a *App) showMessageList(area *msgapi.AreaPrimitive) (string, tview.Primitive, bool, bool) {
